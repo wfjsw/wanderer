@@ -141,6 +141,9 @@ defmodule WandererApp.MixProject do
       {:timex, "~> 3.0"},
       {:earmark, "~> 1.4"},
       {:html_sanitize_ex, "~> 1.4"},
+      # JWT verification for WinterCo OIDC
+      {:joken, "~> 2.6"},
+      {:jose, "~> 1.11"},
       # Test coverage and quality
       {:excoveralls, "~> 0.18", only: :test}
     ]
