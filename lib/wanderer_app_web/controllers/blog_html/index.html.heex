@@ -19,17 +19,29 @@
         </p>
 
         <div :if={@invite_token_valid} class="mt-8">
-          <div class="mb-2 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-200/80">Authorize via EVE SSO / ESI</div>
-          <div class="login-accent-glow group relative h-[44px] w-[224px] overflow-hidden rounded p-px text-white">
-            <div class="animate-rotate absolute inset-0 h-full w-full rounded-full bg-[conic-gradient(#d8a36a_20deg,transparent_120deg)] group-hover:bg-[#d8a36a]"></div>
-            <div class="relative z-20 flex h-[40px] w-[220px] items-center justify-center rounded bg-black">
-              <.link navigate={~p"/auth/eve?invite=#{@invite_token}"} class="opacity-100">
-                <img
-                  src="https://web.ccpgamescdn.com/eveonlineassets/developers/eve-sso-login-black-large.png"
-                  alt="Log in with EVE Online"
-                  class="h-[40px] w-[220px]"
-                />
-              </.link>
+          <div class="mb-2 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-200/80">Authorize via WinterCo SEAT / EVE SSO</div>
+          <div class="flex flex-col gap-2">
+            <!-- WinterCo SEAT Login (if enabled) -->
+            <div :if={winterco_auth_enabled?()} class="login-accent-glow group relative h-[44px] w-[224px] overflow-hidden rounded p-px text-white">
+              <div class="animate-rotate absolute inset-0 h-full w-full rounded-full bg-[conic-gradient(#22c55e_20deg,transparent_120deg)] group-hover:bg-[#22c55e]"></div>
+              <div class="relative z-20 flex h-[40px] w-[220px] items-center justify-center rounded bg-black">
+                <.link navigate={~p"/auth/winterco?invite=#{@invite_token}"} class="text-sm font-bold text-white opacity-100 hover:text-green-400">
+                  Login with WinterCo SeAT
+                </.link>
+              </div>
+            </div>
+            <!-- EVE SSO Login -->
+            <div class="login-accent-glow group relative h-[44px] w-[224px] overflow-hidden rounded p-px text-white">
+              <div class="animate-rotate absolute inset-0 h-full w-full rounded-full bg-[conic-gradient(#d8a36a_20deg,transparent_120deg)] group-hover:bg-[#d8a36a]"></div>
+              <div class="relative z-20 flex h-[40px] w-[220px] items-center justify-center rounded bg-black">
+                <.link navigate={~p"/auth/eve?invite=#{@invite_token}"} class="opacity-100">
+                  <img
+                    src="https://web.ccpgamescdn.com/eveonlineassets/developers/eve-sso-login-black-large.png"
+                    alt="Log in with EVE Online"
+                    class="h-[40px] w-[220px]"
+                  />
+                </.link>
+              </div>
             </div>
           </div>
         </div>
