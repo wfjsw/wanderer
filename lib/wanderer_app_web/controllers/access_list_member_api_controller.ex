@@ -23,6 +23,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
           eve_character_id: %OpenApiSpex.Schema{type: :string},
           eve_corporation_id: %OpenApiSpex.Schema{type: :string},
           eve_alliance_id: %OpenApiSpex.Schema{type: :string},
+          winterco_group: %OpenApiSpex.Schema{type: :string},
           role: %OpenApiSpex.Schema{type: :string}
         }
         # no 'required' fields if you truly allow any of them
@@ -43,6 +44,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
           eve_character_id: %OpenApiSpex.Schema{type: :string},
           eve_corporation_id: %OpenApiSpex.Schema{type: :string},
           eve_alliance_id: %OpenApiSpex.Schema{type: :string},
+          winterco_group: %OpenApiSpex.Schema{type: :string},
           inserted_at: %OpenApiSpex.Schema{type: :string, format: :date_time},
           updated_at: %OpenApiSpex.Schema{type: :string, format: :date_time}
         },
@@ -78,6 +80,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
           eve_character_id: %OpenApiSpex.Schema{type: :string},
           eve_corporation_id: %OpenApiSpex.Schema{type: :string},
           eve_alliance_id: %OpenApiSpex.Schema{type: :string},
+          winterco_group: %OpenApiSpex.Schema{type: :string},
           inserted_at: %OpenApiSpex.Schema{type: :string, format: :date_time},
           updated_at: %OpenApiSpex.Schema{type: :string, format: :date_time}
         },
@@ -133,6 +136,9 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
   def create(conn, %{"acl_id" => acl_id, "member" => member_params}) do
     chosen =
       cond do
+        Map.has_key?(member_params, "winterco_group") ->
+          {"winterco_group", "group"}
+
         Map.has_key?(member_params, "eve_corporation_id") ->
           {"eve_corporation_id", "corporation"}
 
@@ -151,7 +157,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
       |> put_status(:bad_request)
       |> json(%{
         error:
-          "Missing one of eve_character_id, eve_corporation_id, or eve_alliance_id in payload"
+          "Missing one of winterco_group, eve_character_id, eve_corporation_id, or eve_alliance_id in payload"
       })
     else
       {key, type} = chosen
@@ -159,7 +165,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
       id_str = to_string(raw_id)
       role = Map.get(member_params, "role", "viewer")
 
-      if type in ["corporation", "alliance"] and role in ["admin", "manager"] do
+      if type in ["corporation", "alliance", "group"] and role in ["admin", "manager"] do
         conn
         |> put_status(:bad_request)
         |> json(%{
@@ -171,6 +177,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
             "character" -> &WandererApp.Esi.get_character_info/1
             "corporation" -> &WandererApp.Esi.get_corporation_info/1
             "alliance" -> &WandererApp.Esi.get_alliance_info/1
+            "group" -> fn _id -> {:ok, %{"name" => id_str}} end
           end
 
         with {:ok, entity_info} <- info_fetcher.(id_str) do
@@ -475,6 +482,7 @@ defmodule WandererAppWeb.AccessListMemberAPIController do
       member.eve_character_id -> Map.put(base, :eve_character_id, member.eve_character_id)
       member.eve_corporation_id -> Map.put(base, :eve_corporation_id, member.eve_corporation_id)
       member.eve_alliance_id -> Map.put(base, :eve_alliance_id, member.eve_alliance_id)
+      member.winterco_group -> Map.put(base, :winterco_group, member.winterco_group)
       true -> base
     end
   end

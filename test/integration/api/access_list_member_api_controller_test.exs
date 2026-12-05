@@ -78,7 +78,7 @@ defmodule WandererAppWeb.AccessListMemberAPIControllerTest do
 
       assert %{
                "error" =>
-                 "Missing one of eve_character_id, eve_corporation_id, or eve_alliance_id in payload"
+                 "Missing one of winterco_group, eve_character_id, eve_corporation_id, or eve_alliance_id in payload"
              } = json_response(conn, 400)
     end
   end

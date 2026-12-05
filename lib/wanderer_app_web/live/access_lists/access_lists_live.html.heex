@@ -259,6 +259,25 @@
         <.search_member_item option={option} />
       </:option>
     </.live_select>
+    <div class="mt-3 border-t border-gray-600 pt-3">
+      <p class="mb-1 text-xs text-stone-400">
+        Or grant a WinterCo SEAT group (applies to every character the group's members track)
+      </p>
+      <form phx-submit="add_group" class="flex gap-2">
+        <input
+          type="text"
+          name="group"
+          list="winterco-groups"
+          placeholder="Exact SEAT group name"
+          class="input input-sm input-bordered w-full"
+          autocomplete="off"
+        />
+        <datalist id="winterco-groups">
+          <option :for={group <- @known_groups} value={group}></option>
+        </datalist>
+        <button type="submit" class="btn btn-sm btn-neutral">Add group</button>
+      </form>
+    </div>
     <div class="modal-action">
       <.button class="mt-2" type="submit">
         Add

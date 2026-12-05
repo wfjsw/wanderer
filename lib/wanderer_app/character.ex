@@ -55,6 +55,16 @@ defmodule WandererApp.Character do
     end
   end
 
+  @doc "Distinct WinterCo SEAT group names seen on non-deleted characters."
+  def list_winterco_groups do
+    %{rows: rows} =
+      WandererApp.Repo.query!(
+        "SELECT DISTINCT unnest(winterco_groups) AS group FROM character_v1 WHERE deleted = false ORDER BY 1"
+      )
+
+    Enum.map(rows, fn [group] -> group end)
+  end
+
   def get_map_character(map_id, character_id) do
     case get_character(character_id) do
       {:ok, character} when not is_nil(character) ->

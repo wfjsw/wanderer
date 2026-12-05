@@ -103,6 +103,11 @@ defmodule WandererApp.Permissions do
 
     character_alliance_ids = characters |> Enum.map(& &1.alliance_id) |> Enum.map(&to_string/1)
 
+    character_winterco_groups =
+      characters
+      |> Enum.flat_map(&Map.get(&1, :winterco_groups, []))
+      |> Enum.reject(&is_nil/1)
+
     result =
       acls
       |> Enum.reduce([0, 0], fn acl, acc ->
@@ -119,7 +124,15 @@ defmodule WandererApp.Permissions do
           acl.members
           |> Enum.any?(fn member -> member.eve_alliance_id in character_alliance_ids end)
 
-        if is_owner? || is_character_member? || is_corporation_member? || is_alliance_member? do
+        is_winterco_group_member? =
+          acl.members
+          |> Enum.any?(fn member ->
+            group = Map.get(member, :winterco_group)
+            not is_nil(group) and group in character_winterco_groups
+          end)
+
+        if is_owner? || is_character_member? || is_corporation_member? ||
+             is_alliance_member? || is_winterco_group_member? do
           case acc do
             [_, -1] ->
               [-1, -1]
@@ -128,7 +141,8 @@ defmodule WandererApp.Permissions do
               char_acl_mask =
                 acl.members
                 |> Enum.filter(fn member ->
-                  member.eve_character_id in character_eve_ids
+                  member.eve_character_id in character_eve_ids ||
+                    Map.get(member, :winterco_group) in character_winterco_groups
                 end)
                 |> Enum.reduce(0, fn member, acc ->
                   case acc do
@@ -151,7 +165,8 @@ defmodule WandererApp.Permissions do
                 |> Enum.filter(fn member ->
                   member.eve_character_id in character_eve_ids ||
                     member.eve_corporation_id in character_corporation_ids ||
-                    member.eve_alliance_id in character_alliance_ids
+                    member.eve_alliance_id in character_alliance_ids ||
+                    Map.get(member, :winterco_group) in character_winterco_groups
                 end)
                 |> Enum.reduce(0, fn member, acc ->
                   case acc do
@@ -163,7 +178,8 @@ defmodule WandererApp.Permissions do
               char_acl_mask =
                 acl.members
                 |> Enum.filter(fn member ->
-                  member.eve_character_id in character_eve_ids
+                  member.eve_character_id in character_eve_ids ||
+                    Map.get(member, :winterco_group) in character_winterco_groups
                 end)
                 |> Enum.reduce(0, fn member, acc ->
                   case acc do

@@ -45,11 +45,12 @@ defmodule WandererAppWeb.AclMember do
           options={Enum.map(@roles, fn role -> {role.label, role.value} end)}
         />
       </.form>
-      <div class="avatar">
+      <div :if={is_nil(@member.winterco_group)} class="avatar">
         <div class="rounded-md w-8 h-8">
           <img src={member_icon_url(@member)} alt={@member.name} />
         </div>
       </div>
+      <.icon :if={@member.winterco_group} name="hero-user-group-solid" class="w-8 h-8" />
       {@member.name}
     </div>
     """

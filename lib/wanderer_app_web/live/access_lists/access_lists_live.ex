@@ -126,6 +126,7 @@ defmodule WandererAppWeb.AccessListsLive do
       |> assign(
         member_search_options: socket.assigns.characters |> Enum.map(&map_user_character_info/1)
       )
+      |> assign(:known_groups, WandererApp.Character.list_winterco_groups())
       |> assign(:access_list, access_list)
       |> assign(
         :members,
@@ -244,6 +245,22 @@ defmodule WandererAppWeb.AccessListsLive do
     add_member(socket, assigns.access_list.id, member_option)
 
     {:noreply, socket |> push_patch(to: ~p"/access-lists/#{assigns.access_list.id}")}
+  end
+
+  def handle_event("add_group", %{"group" => group} = _params, socket) do
+    group = String.trim(group)
+
+    if group == "" do
+      {:noreply, put_flash(socket, :error, "Enter a WinterCo group name")}
+    else
+      add_member(socket, socket.assigns.access_list.id, %{
+        label: group,
+        value: group,
+        group: true
+      })
+
+      {:noreply, push_patch(socket, to: ~p"/access-lists/#{socket.assigns.access_list.id}")}
+    end
   end
 
   def handle_event("delete-acl", %{"id" => acl_id} = _params, socket) do
@@ -419,13 +436,15 @@ defmodule WandererAppWeb.AccessListsLive do
            id: member_id,
            eve_character_id: eve_character_id,
            eve_corporation_id: eve_corporation_id,
-           eve_alliance_id: eve_alliance_id
+           eve_alliance_id: eve_alliance_id,
+           winterco_group: winterco_group
          } = member,
          role_atom,
          access_list
        )
        when not is_nil(eve_character_id) or
-              ((not is_nil(eve_corporation_id) or not is_nil(eve_alliance_id)) and
+              ((not is_nil(eve_corporation_id) or not is_nil(eve_alliance_id) or
+                  not is_nil(winterco_group)) and
                  role_atom not in [:admin, :manager]) do
     can_assign_role =
       cond do
@@ -460,7 +479,13 @@ defmodule WandererAppWeb.AccessListsLive do
             acl_id: socket.assigns.selected_acl_id,
             member:
               member
-              |> Map.take([:eve_character_id, :eve_corporation_id, :eve_alliance_id, :role])
+              |> Map.take([
+                :eve_character_id,
+                :eve_corporation_id,
+                :eve_alliance_id,
+                :winterco_group,
+                :role
+              ])
           })
 
         :telemetry.execute([:wanderer_app, :acl, :member, :update], %{count: 1})
@@ -586,7 +611,13 @@ defmodule WandererAppWeb.AccessListsLive do
             acl_id: access_list_id,
             member:
               member
-              |> Map.take([:eve_character_id, :eve_corporation_id, :eve_alliance_id, :role])
+              |> Map.take([
+                :eve_character_id,
+                :eve_corporation_id,
+                :eve_alliance_id,
+                :winterco_group,
+                :role
+              ])
           })
 
         :telemetry.execute([:wanderer_app, :acl, :member, :add], %{count: 1})
@@ -621,7 +652,13 @@ defmodule WandererAppWeb.AccessListsLive do
             acl_id: access_list_id,
             member:
               member
-              |> Map.take([:eve_character_id, :eve_corporation_id, :eve_alliance_id, :role])
+              |> Map.take([
+                :eve_character_id,
+                :eve_corporation_id,
+                :eve_alliance_id,
+                :winterco_group,
+                :role
+              ])
           })
 
         :telemetry.execute([:wanderer_app, :acl, :member, :add], %{count: 1})
@@ -657,7 +694,57 @@ defmodule WandererAppWeb.AccessListsLive do
             acl_id: access_list_id,
             member:
               member
-              |> Map.take([:eve_character_id, :eve_corporation_id, :eve_alliance_id, :role])
+              |> Map.take([
+                :eve_character_id,
+                :eve_corporation_id,
+                :eve_alliance_id,
+                :winterco_group,
+                :role
+              ])
+          })
+
+        :telemetry.execute([:wanderer_app, :acl, :member, :add], %{count: 1})
+
+        broadcast_acl_updated(access_list_id)
+
+        {:ok, member}
+
+      error ->
+        Logger.error(error)
+        {:ok, nil}
+    end
+  end
+
+  defp add_member(
+         socket,
+         access_list_id,
+         %{label: name, value: group, group: true} = _member_option
+       ) do
+    case WandererApp.Api.AccessListMember.create(%{
+           access_list_id: access_list_id,
+           name: name,
+           eve_character_id: nil,
+           eve_corporation_id: nil,
+           eve_alliance_id: nil,
+           winterco_group: group,
+           role: :viewer
+         }) do
+      {:ok, member} ->
+        broadcast_member_added_event(access_list_id, member)
+
+        {:ok, _} =
+          WandererApp.User.ActivityTracker.track_acl_event(:map_acl_member_added, %{
+            user_id: socket.assigns.current_user.id,
+            acl_id: access_list_id,
+            member:
+              member
+              |> Map.take([
+                :eve_character_id,
+                :eve_corporation_id,
+                :eve_alliance_id,
+                :winterco_group,
+                :role
+              ])
           })
 
         :telemetry.execute([:wanderer_app, :acl, :member, :add], %{count: 1})
