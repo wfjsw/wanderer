@@ -38,6 +38,7 @@ defmodule WandererApp.Api.AccessListMember do
       :eve_character_id,
       :eve_corporation_id,
       :eve_alliance_id,
+      :winterco_group,
       :role
     ])
 
@@ -75,6 +76,7 @@ defmodule WandererApp.Api.AccessListMember do
       :eve_character_id,
       :eve_corporation_id,
       :eve_alliance_id,
+      :winterco_group,
       :role
     ]
 
@@ -132,6 +134,11 @@ defmodule WandererApp.Api.AccessListMember do
       public? true
     end
 
+    attribute :winterco_group, :string do
+      allow_nil? true
+      public? true
+    end
+
     attribute :role, :atom do
       default "viewer"
       public? true
@@ -176,6 +183,10 @@ defmodule WandererApp.Api.AccessListMember do
     end
 
     identity :uniq_acl_alliance_id, [:access_list_id, :eve_alliance_id] do
+      pre_check?(true)
+    end
+
+    identity :uniq_acl_winterco_group, [:access_list_id, :winterco_group] do
       pre_check?(true)
     end
   end

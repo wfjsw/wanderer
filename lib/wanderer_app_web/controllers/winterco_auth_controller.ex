@@ -44,6 +44,7 @@ defmodule WandererAppWeb.WinterCoAuthController do
   def callback(%{assigns: %{ueberauth_auth: auth, current_user: user} = _assigns} = conn, _params) do
     winterco_token = auth.extra.raw_info.token
     winterco_user = auth.extra.raw_info.user
+    winterco_groups = Map.get(winterco_user, "groups", [])
     eve_characters = auth.extra.raw_info.eve_characters || []
 
     active_tracking_pool = WandererApp.Character.TrackingConfigUtils.get_active_pool!()
@@ -67,7 +68,15 @@ defmodule WandererAppWeb.WinterCoAuthController do
         eve_id = Map.get(char, :eve_id)
         name = Map.get(char, :name)
         eve_token = Map.get(char, :token)
-        process_eve_character(eve_id, name, eve_token, user_id, active_tracking_pool)
+
+        process_eve_character(
+          eve_id,
+          name,
+          eve_token,
+          user_id,
+          active_tracking_pool,
+          winterco_groups
+        )
       end)
       |> Enum.reject(&is_nil/1)
 
@@ -104,6 +113,7 @@ defmodule WandererAppWeb.WinterCoAuthController do
 
     if user_id do
       clear_user_winterco_token(user_id)
+      clear_user_winterco_groups(user_id)
     end
 
     conn
@@ -170,11 +180,32 @@ defmodule WandererAppWeb.WinterCoAuthController do
     end
   end
 
+  # Group grants are evaluated from the stored claim, so they must not outlive
+  # the SEAT session that vouched for them.
+  defp clear_user_winterco_groups(user_id) do
+    case WandererApp.Api.Character.active_by_user(%{user_id: user_id}) do
+      {:ok, characters} ->
+        Enum.each(characters, fn character ->
+          WandererApp.Api.Character.update(character, %{winterco_groups: []})
+        end)
+
+      _ ->
+        :ok
+    end
+  end
+
   defp generate_uuid do
     Ecto.UUID.generate()
   end
 
-  defp process_eve_character(eve_id, character_name, eve_token, user_id, tracking_pool) do
+  defp process_eve_character(
+         eve_id,
+         character_name,
+         eve_token,
+         user_id,
+         tracking_pool,
+         winterco_groups
+       ) do
     # Verify EVE token as JWT and extract character info
     case get_character_info_from_jwt(eve_id, character_name, eve_token) do
       {:ok, character_info} ->
@@ -187,7 +218,8 @@ defmodule WandererAppWeb.WinterCoAuthController do
           refresh_token: nil,
           expires_at: eve_token.expires_at,
           scopes: Map.get(character_info, "Scopes", ""),
-          tracking_pool: tracking_pool
+          tracking_pool: tracking_pool,
+          winterco_groups: winterco_groups
         }
 
         character_owner_hash =
@@ -239,7 +271,8 @@ defmodule WandererAppWeb.WinterCoAuthController do
           refresh_token: character_data.refresh_token,
           expires_at: character_data.expires_at,
           scopes: character_data.scopes,
-          tracking_pool: character_data.tracking_pool
+          tracking_pool: character_data.tracking_pool,
+          winterco_groups: character_data.winterco_groups
         }
 
         case WandererApp.Api.Character.update(character, character_update) do
