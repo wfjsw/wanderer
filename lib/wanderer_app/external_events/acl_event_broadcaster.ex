@@ -130,6 +130,9 @@ defmodule WandererApp.ExternalEvents.AclEventBroadcaster do
       member.eve_alliance_id ->
         {"alliance", member.eve_alliance_id}
 
+      member.winterco_group ->
+        {"group", member.winterco_group}
+
       true ->
         # Handle the case when no EVE IDs are set
         {nil, nil}

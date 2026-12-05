@@ -166,6 +166,30 @@ defmodule WandererApp.Maps do
           |> Enum.filter(fn member -> not is_nil(member.eve_alliance_id) end)
           |> Enum.map(fn member -> member.eve_alliance_id end)
 
+        map_member_winterco_groups =
+          map_members
+          |> Enum.filter(fn member -> not is_nil(Map.get(member, :winterco_group)) end)
+          |> Enum.map(fn member -> member.winterco_group end)
+
+        group_characters =
+          WandererApp.Character.list_by_winterco_groups(map_member_winterco_groups)
+
+        map_member_eve_ids = map_member_eve_ids ++ Enum.map(group_characters, & &1.eve_id)
+
+        map_member_corporation_ids =
+          map_member_corporation_ids ++
+            (group_characters
+             |> Enum.map(& &1.corporation_id)
+             |> Enum.reject(&is_nil/1)
+             |> Enum.map(&to_string/1))
+
+        map_member_alliance_ids =
+          map_member_alliance_ids ++
+            (group_characters
+             |> Enum.map(& &1.alliance_id)
+             |> Enum.reject(&is_nil/1)
+             |> Enum.map(&to_string/1))
+
         map_characters =
           %{
             map_acl_owner_ids: map_acl_owner_ids,
@@ -223,6 +247,11 @@ defmodule WandererApp.Maps do
       |> Enum.map(& &1.alliance_id)
       |> Enum.map(&to_string/1)
 
+    user_character_winterco_groups =
+      current_user.characters
+      |> Enum.flat_map(&Map.get(&1, :winterco_groups, []))
+      |> Enum.reject(&is_nil/1)
+
     maps
     |> Enum.reduce([], fn map, acc ->
       case map.owner_id in user_character_ids do
@@ -254,7 +283,9 @@ defmodule WandererApp.Maps do
                           (member.role == :blocked &&
                              member.eve_corporation_id in user_character_corporation_ids) or
                           (member.role == :blocked &&
-                             member.eve_alliance_id in user_character_alliance_ids)
+                             member.eve_alliance_id in user_character_alliance_ids) or
+                          (member.role == :blocked &&
+                             Map.get(member, :winterco_group) in user_character_winterco_groups)
                       end)
                   end
                 end)
@@ -273,7 +304,8 @@ defmodule WandererApp.Maps do
                         members
                         |> Enum.any?(fn member ->
                           member.role != :blocked and
-                            member.eve_character_id in user_character_eve_ids
+                            (member.eve_character_id in user_character_eve_ids or
+                               Map.get(member, :winterco_group) in user_character_winterco_groups)
                         end)
                     end
 

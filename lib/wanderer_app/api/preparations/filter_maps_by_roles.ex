@@ -28,13 +28,19 @@ defmodule WandererApp.Api.Preparations.FilterMapsByRoles do
 
     character_alliance_ids = characters |> Enum.map(& &1.alliance_id) |> Enum.map(&to_string/1)
 
+    character_winterco_groups =
+      characters
+      |> Enum.flat_map(&Map.get(&1, :winterco_groups, []))
+      |> Enum.reject(&is_nil/1)
+
     query
     |> Ash.Query.filter(
       owner_id in ^character_ids or
         (acls.owner_id in ^character_ids or
            acls.members.eve_character_id in ^character_eve_ids or
            acls.members.eve_corporation_id in ^character_corporation_ids or
-           acls.members.eve_alliance_id in ^character_alliance_ids)
+           acls.members.eve_alliance_id in ^character_alliance_ids or
+           acls.members.winterco_group in ^character_winterco_groups)
     )
   end
 end
