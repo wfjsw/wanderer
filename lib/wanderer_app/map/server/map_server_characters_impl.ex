@@ -38,7 +38,13 @@ defmodule WandererApp.Map.Server.CharactersImpl do
         WandererApp.MapRepo.get(map_id,
           acls: [
             :owner_id,
-            members: [:role, :eve_character_id, :eve_corporation_id, :eve_alliance_id]
+            members: [
+              :role,
+              :eve_character_id,
+              :eve_corporation_id,
+              :eve_alliance_id,
+              :winterco_group
+            ]
           ]
         )
 

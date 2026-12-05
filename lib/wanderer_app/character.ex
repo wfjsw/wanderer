@@ -65,6 +65,21 @@ defmodule WandererApp.Character do
     Enum.map(rows, fn [group] -> group end)
   end
 
+  @doc "Non-deleted characters carrying any of the given WinterCo groups."
+  def list_by_winterco_groups([]), do: []
+
+  def list_by_winterco_groups(groups) when is_list(groups) do
+    %{rows: rows} =
+      WandererApp.Repo.query!(
+        "SELECT eve_id, corporation_id, alliance_id FROM character_v1 WHERE deleted = false AND winterco_groups && $1::text[]",
+        [groups]
+      )
+
+    Enum.map(rows, fn [eve_id, corporation_id, alliance_id] ->
+      %{eve_id: to_string(eve_id), corporation_id: corporation_id, alliance_id: alliance_id}
+    end)
+  end
+
   def get_map_character(map_id, character_id) do
     case get_character(character_id) do
       {:ok, character} when not is_nil(character) ->

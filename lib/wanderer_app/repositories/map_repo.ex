@@ -54,7 +54,13 @@ defmodule WandererApp.MapRepo do
     |> Ash.load(
       acls: [
         :owner_id,
-        members: [:role, :eve_character_id, :eve_corporation_id, :eve_alliance_id]
+        members: [
+          :role,
+          :eve_character_id,
+          :eve_corporation_id,
+          :eve_alliance_id,
+          :winterco_group
+        ]
       ]
     )
     |> case do
