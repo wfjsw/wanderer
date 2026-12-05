@@ -160,7 +160,10 @@ defmodule WandererApp.Ueberauth.Strategy.WinterCo do
           "nam" => Map.get(claims, "nam"),
           "email" => Map.get(claims, "email"),
           "acct" => Map.get(claims, "acct", []),
-          "groups" => normalize_groups(Map.get(claims, "groups", []))
+          "groups" =>
+            WandererApp.Ueberauth.Strategy.WinterCo.OAuth.normalize_groups(
+              Map.get(claims, "groups", [])
+            )
         }
 
         conn
@@ -201,19 +204,6 @@ defmodule WandererApp.Ueberauth.Strategy.WinterCo do
       put_private(conn, :winterco_characters, characters)
     end
   end
-
-  defp normalize_groups(groups) when is_list(groups) do
-    groups
-    |> Enum.map(fn
-      group when is_binary(group) -> group
-      %{"name" => name} -> name
-      %{name: name} -> name
-      _ -> nil
-    end)
-    |> Enum.reject(&is_nil/1)
-  end
-
-  defp normalize_groups(_), do: []
 
   defp with_optional(opts, key, conn) do
     if option(conn, key), do: Keyword.put(opts, key, option(conn, key)), else: opts

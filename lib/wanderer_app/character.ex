@@ -80,6 +80,31 @@ defmodule WandererApp.Character do
     end)
   end
 
+  @doc "Replace the stored WinterCo groups on every active character of a user."
+  def sync_winterco_groups(user_id, groups) when is_list(groups) do
+    case WandererApp.Api.Character.active_by_user(%{user_id: user_id}) do
+      {:ok, characters} ->
+        Enum.each(characters, fn character ->
+          if Map.get(character, :winterco_groups) != groups do
+            case WandererApp.Api.Character.update(character, %{winterco_groups: groups}) do
+              {:ok, _} ->
+                update_character(character.id, %{winterco_groups: groups})
+
+              {:error, error} ->
+                Logger.warning(
+                  "Failed to update WinterCo groups for #{character.id}: #{inspect(error)}"
+                )
+            end
+          end
+        end)
+
+      _ ->
+        :ok
+    end
+  end
+
+  def sync_winterco_groups(_user_id, _groups), do: :ok
+
   def get_map_character(map_id, character_id) do
     case get_character(character_id) do
       {:ok, character} when not is_nil(character) ->

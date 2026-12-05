@@ -392,6 +392,79 @@ defmodule WandererApp.Ueberauth.Strategy.WinterCo.OAuth do
     end)
   end
 
+  @doc "Normalise a groups claim to a list of group names."
+  def normalize_groups(groups) when is_list(groups) do
+    groups
+    |> Enum.map(fn
+      group when is_binary(group) -> group
+      %{"name" => name} -> name
+      %{name: name} -> name
+      _ -> nil
+    end)
+    |> Enum.reject(&is_nil/1)
+  end
+
+  def normalize_groups(_), do: []
+
+  @doc """
+  Groups from a claims or userinfo map. Only an explicit list is authoritative,
+  including an empty one (a genuine removal); a missing or malformed claim is an
+  error so callers keep stored groups instead of wiping them.
+  """
+  def groups_from_claims(%{"groups" => groups}) when is_list(groups),
+    do: {:ok, normalize_groups(groups)}
+
+  def groups_from_claims(_), do: {:error, :no_groups_claim}
+
+  # The refresh grant may carry a fresh groups claim; fall back to userinfo so a
+  # SEAT membership change reaches ACLs without waiting for the next login.
+  defp refresh_membership(user_id, token) do
+    with {:ok, groups} <- groups_for_refresh(token) do
+      WandererApp.Character.sync_winterco_groups(user_id, groups)
+    else
+      {:error, error} ->
+        Logger.warning(
+          "WinterCo membership refresh failed for user #{user_id}: #{inspect(error)}; keeping stored groups"
+        )
+
+        :ok
+    end
+  end
+
+  defp groups_for_refresh(token) do
+    case Map.get(token.other_params || %{}, "id_token") do
+      nil ->
+        fetch_groups_from_userinfo(token.access_token)
+
+      _ ->
+        with {:ok, claims} <- decode_and_verify_id_token(token),
+             {:ok, groups} <- groups_from_claims(claims) do
+          {:ok, groups}
+        else
+          _ -> fetch_groups_from_userinfo(token.access_token)
+        end
+    end
+  end
+
+  defp fetch_groups_from_userinfo(access_token) do
+    with {:ok, config} <- get_oidc_config(),
+         userinfo_url when is_binary(userinfo_url) <- Map.get(config, "userinfo_endpoint") do
+      case Req.get(userinfo_url, headers: [{"authorization", "Bearer #{access_token}"}]) do
+        {:ok, %{status: 200, body: body}} ->
+          groups_from_claims(body)
+
+        {:ok, %{status: status}} ->
+          {:error, {:userinfo_failed, status}}
+
+        {:error, error} ->
+          {:error, error}
+      end
+    else
+      nil -> {:error, :no_userinfo_endpoint}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc """
   Refresh the WinterCo access token using the refresh token.
   This should be called before using the passthrough endpoint if the access token is expired.
@@ -545,6 +618,8 @@ defmodule WandererApp.Ueberauth.Strategy.WinterCo.OAuth do
             winterco_refresh_token: new_token.refresh_token,
             winterco_expires_at: new_token.expires_at
           })
+
+          refresh_membership(actual_user_id, new_token)
 
           # Check if the token response contains a new id_token with updated EVE accounts
           process_id_token_on_refresh(new_token, actual_user_id)

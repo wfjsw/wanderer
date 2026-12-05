@@ -113,7 +113,10 @@ defmodule WandererAppWeb.WinterCoAuthController do
 
     if user_id do
       clear_user_winterco_token(user_id)
-      clear_user_winterco_groups(user_id)
+
+      # Group grants are evaluated from the stored claim, so they must not
+      # outlive the SEAT session that vouched for them.
+      WandererApp.Character.sync_winterco_groups(user_id, [])
     end
 
     conn
@@ -182,18 +185,6 @@ defmodule WandererAppWeb.WinterCoAuthController do
 
   # Group grants are evaluated from the stored claim, so they must not outlive
   # the SEAT session that vouched for them.
-  defp clear_user_winterco_groups(user_id) do
-    case WandererApp.Api.Character.active_by_user(%{user_id: user_id}) do
-      {:ok, characters} ->
-        Enum.each(characters, fn character ->
-          WandererApp.Api.Character.update(character, %{winterco_groups: []})
-        end)
-
-      _ ->
-        :ok
-    end
-  end
-
   defp generate_uuid do
     Ecto.UUID.generate()
   end

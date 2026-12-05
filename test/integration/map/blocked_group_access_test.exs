@@ -37,6 +37,29 @@ defmodule WandererApp.Map.BlockedGroupAccessTest do
     assert character.id in Enum.map(characters, & &1.id)
   end
 
+  test "sync_winterco_groups touches only the user's characters and can clear" do
+    user = Factory.create_user()
+    character = Factory.create_character(%{user_id: user.id})
+
+    other_user = Factory.create_user()
+    other_character = Factory.create_character(%{user_id: other_user.id})
+
+    {:ok, other_character} =
+      WandererApp.Api.Character.update(other_character, %{winterco_groups: ["Keep"]})
+
+    WandererApp.Character.sync_winterco_groups(user.id, ["WiNG"])
+
+    assert {:ok, %{winterco_groups: ["WiNG"]}} =
+             WandererApp.Character.get_character(character.id)
+
+    assert {:ok, %{winterco_groups: ["Keep"]}} =
+             WandererApp.Character.get_character(other_character.id)
+
+    WandererApp.Character.sync_winterco_groups(user.id, [])
+
+    assert {:ok, %{winterco_groups: []}} = WandererApp.Character.get_character(character.id)
+  end
+
   defp setup_group_access(role) do
     owner_user = Factory.create_user()
     owner = Factory.create_character(%{user_id: owner_user.id})
